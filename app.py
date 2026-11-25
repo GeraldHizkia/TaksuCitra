@@ -47,7 +47,15 @@ from processing import (
 app = Flask(__name__)
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 SAMPLES_DIR = os.path.join(BASE_DIR, "static", "samples")
-app.config["MAX_CONTENT_LENGTH"] = 60 * 1024 * 1024  # 60 MB (batch upload / panorama)
+app.config["MAX_CONTENT_LENGTH"] = 128 * 1024 * 1024  # 128 MB (batch upload / database matching)
+
+@app.errorhandler(413)
+def request_entity_too_large(error):
+    return jsonify({
+        "ok": False,
+        "error": "Ukuran payload melebihi batas maksimum server (128 MB).",
+        "hint": "Gunakan citra dengan resolusi wajar atau kurangi jumlah file dalam satu kali pencarian."
+    }), 413
 
 
 # ============================================================

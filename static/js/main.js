@@ -985,11 +985,58 @@ function renderImageDatabasePanel(panel) {
 
   resultEl.innerHTML = `<div class="placeholder">Unggah citra uji dan folder database, lalu klik <strong>Cari di Database</strong>.</div>`;
 
-  // Helper file reader
+  // Helper file reader & client-side compression (mencegah memory explosion & NetworkError)
   function readFileAsB64(file, callback) {
     const reader = new FileReader();
     reader.onload = (ev) => callback(ev.target.result);
     reader.readAsDataURL(file);
+  }
+
+  function readAndCompressImage(file, maxDim = 800, quality = 0.82) {
+    return new Promise((resolve) => {
+      if (!file || !file.type.startsWith("image/")) {
+        const reader = new FileReader();
+        reader.onload = (ev) => resolve(ev.target.result);
+        reader.onerror = () => resolve("");
+        reader.readAsDataURL(file);
+        return;
+      }
+      const reader = new FileReader();
+      reader.onerror = () => resolve("");
+      reader.onload = (ev) => {
+        const rawB64 = ev.target.result;
+        const img = new Image();
+        img.onerror = () => resolve(rawB64);
+        img.onload = () => {
+          let w = img.width;
+          let h = img.height;
+          if (!w || !h) return resolve(rawB64);
+
+          if (w > maxDim || h > maxDim) {
+            if (w > h) {
+              h = Math.round((h * maxDim) / w);
+              w = maxDim;
+            } else {
+              w = Math.round((w * maxDim) / h);
+              h = maxDim;
+            }
+          }
+          try {
+            const canvas = document.createElement("canvas");
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, w, h);
+            const compressed = canvas.toDataURL("image/jpeg", quality);
+            resolve(compressed);
+          } catch (err) {
+            resolve(rawB64);
+          }
+        };
+        img.src = rawB64;
+      };
+      reader.readAsDataURL(file);
+    });
   }
 
   // Tampilan Slot Citra Uji Rapi
@@ -1022,10 +1069,11 @@ function renderImageDatabasePanel(panel) {
   }
 
   qSlot.addEventListener("click", () => qFile.click());
-  qFile.addEventListener("change", (e) => {
+  qFile.addEventListener("change", async (e) => {
     if (!e.target.files[0]) return;
     const file = e.target.files[0];
-    readFileAsB64(file, (b64) => setQueryImage(b64, file.name));
+    const b64 = await readAndCompressImage(file, 800, 0.85);
+    setQueryImage(b64, file.name);
   });
 
   btnClearQuery.addEventListener("click", (e) => {
@@ -1085,7 +1133,7 @@ function renderImageDatabasePanel(panel) {
   btnPickFolder.addEventListener("click", () => folderInput.click());
   btnPickFiles.addEventListener("click", () => filesInput.click());
 
-  function processSelectedDatabaseFiles(files) {
+  async function processSelectedDatabaseFiles(files) {
     if (!files || files.length === 0) return;
     const imgFiles = Array.from(files).filter(f => f.type.startsWith("image/") || /\.(jpg|jpeg|png|webp|bmp)$/i.test(f.name));
     if (imgFiles.length === 0) {
@@ -1101,12 +1149,13 @@ function renderImageDatabasePanel(panel) {
 
     badgeDbCount.innerHTML = `
       <span class="material-symbols-outlined" style="font-size: 16px;">cloud_sync</span>
-      Memproses ${imgFiles.length} citra...
+      Mengoptimasi & memuat 0 / ${imgFiles.length} citra...
     `;
 
     let loadedCount = 0;
-    imgFiles.forEach((file) => {
-      readFileAsB64(file, (b64) => {
+    for (const file of imgFiles) {
+      try {
+        const b64 = await readAndCompressImage(file, 800, 0.82);
         customDatabaseImages.push({ filename: file.name, image: b64 });
         
         // Buat mini thumbnail
@@ -1117,14 +1166,19 @@ function renderImageDatabasePanel(panel) {
         previewStrip.appendChild(thumbDiv);
 
         loadedCount++;
-        if (loadedCount === imgFiles.length) {
-          badgeDbCount.innerHTML = `
-            <span class="material-symbols-outlined" style="font-size: 16px; color:#64d2ff;">check_circle</span>
-            ✓ ${customDatabaseImages.length} Citra Database Siap
-          `;
-        }
-      });
-    });
+        badgeDbCount.innerHTML = `
+          <span class="material-symbols-outlined" style="font-size: 16px;">cloud_sync</span>
+          Mengoptimasi & memuat ${loadedCount} / ${imgFiles.length} citra...
+        `;
+      } catch (err) {
+        console.warn("Gagal memproses file:", file.name, err);
+      }
+    }
+
+    badgeDbCount.innerHTML = `
+      <span class="material-symbols-outlined" style="font-size: 16px; color:#64d2ff;">check_circle</span>
+      ✓ ${customDatabaseImages.length} Citra Database Siap
+    `;
   }
 
   folderInput.addEventListener("change", (e) => processSelectedDatabaseFiles(e.target.files));
@@ -1160,11 +1214,23 @@ function renderImageDatabasePanel(panel) {
     slotEl.innerHTML = `<img src="${b64}"><span class="du-overlay-hint">${label}</span>`;
   }
 
-  file1v1A.addEventListener("change", (e) => {
-    if (e.target.files[0]) readFileAsB64(e.target.files[0], (b64) => { img1B64_1v1 = b64; set1v1Slot(slot1v1A, b64, e.target.files[0].name); sample1v1A.value = ""; });
+  file1v1A.addEventListener("change", async (e) => {
+    if (e.target.files[0]) {
+      const file = e.target.files[0];
+      const b64 = await readAndCompressImage(file, 800, 0.85);
+      img1B64_1v1 = b64;
+      set1v1Slot(slot1v1A, b64, file.name);
+      sample1v1A.value = "";
+    }
   });
-  file1v1B.addEventListener("change", (e) => {
-    if (e.target.files[0]) readFileAsB64(e.target.files[0], (b64) => { img2B64_1v1 = b64; set1v1Slot(slot1v1B, b64, e.target.files[0].name); sample1v1B.value = ""; });
+  file1v1B.addEventListener("change", async (e) => {
+    if (e.target.files[0]) {
+      const file = e.target.files[0];
+      const b64 = await readAndCompressImage(file, 800, 0.85);
+      img2B64_1v1 = b64;
+      set1v1Slot(slot1v1B, b64, file.name);
+      sample1v1B.value = "";
+    }
   });
 
   // Tombol Cari di Database (1-to-N)
@@ -1270,7 +1336,20 @@ function renderImageDatabasePanel(panel) {
       if (typeof setupMLStepperEvents === "function") setupMLStepperEvents();
 
     } catch (err) {
-      resultEl.innerHTML = `<div class="error-box">Gagal memproses pencocokan 1-ke-Banyak: ${err.message}</div>`;
+      let errText = err.message || "";
+      if (errText.includes("Failed to fetch") || errText.includes("NetworkError")) {
+        errText = "Tidak dapat terhubung ke server backend (Failed to fetch). Pastikan server Flask sedang berjalan di http://localhost:5000.";
+      }
+      resultEl.innerHTML = `
+        <div class="error-box" style="display:flex; flex-direction:column; gap:6px;">
+          <div style="font-weight:700; display:flex; align-items:center; gap:6px;">
+            <span class="material-symbols-outlined">cloud_off</span> Gagal Memproses Pencocokan 1-ke-Banyak
+          </div>
+          <div>${errText}</div>
+          <div style="font-size:11.5px; color:var(--text-dim);">
+            Tips: Pastikan server Flask aktif via perintah <code>python app.py</code> di terminal.
+          </div>
+        </div>`;
     } finally {
       btn.disabled = false;
       btn.innerHTML = `<span class="material-symbols-outlined">manage_search</span> Cari di Database (1-to-N)`;
@@ -1973,7 +2052,20 @@ function renderAudioDTWPanel(panel) {
         if (typeof setupMLStepperEvents === "function") setupMLStepperEvents();
       }
     } catch (err) {
-      resultEl.innerHTML = `<div class="error-box">Gagal memproses audio DTW: ${err.message}</div>`;
+      let errText = err.message || "";
+      if (errText.includes("Failed to fetch") || errText.includes("NetworkError")) {
+        errText = "Tidak dapat terhubung ke server backend (Failed to fetch). Pastikan server Flask sedang berjalan di http://localhost:5000.";
+      }
+      resultEl.innerHTML = `
+        <div class="error-box" style="display:flex; flex-direction:column; gap:6px;">
+          <div style="font-weight:700; display:flex; align-items:center; gap:6px;">
+            <span class="material-symbols-outlined">cloud_off</span> Gagal Memproses Audio DTW
+          </div>
+          <div>${errText}</div>
+          <div style="font-size:11.5px; color:var(--text-dim);">
+            Tips: Pastikan server Flask aktif via perintah <code>python app.py</code> di terminal.
+          </div>
+        </div>`;
     } finally {
       btn.disabled = false;
       btn.innerHTML = `<span class="material-symbols-outlined">timeline</span> Jalankan Pencocokan Suara DTW`;
