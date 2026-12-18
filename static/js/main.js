@@ -800,6 +800,17 @@ function renderImageDatabasePanel(panel) {
   let img1B64_1v1 = null, img2B64_1v1 = null;
 
   controlsEl.innerHTML = `
+    <!-- Info Banner Bab 14 -->
+    <div class="explain-box" style="border-color: rgba(242,202,80,0.3); background: rgba(242,202,80,0.06); margin-bottom: 14px;">
+      <div style="display:flex; align-items:center; gap:8px; font-size:13px; font-weight:700; color:var(--accent); margin-bottom:3px;">
+        <span class="material-symbols-outlined">analytics</span>
+        Bab 14: Pencocokan Citra ke Database (1-ke-N) &amp; Ambang Batas Optimal
+      </div>
+      <div style="font-size:12px; color:var(--text-dim);">
+        Unggah citra uji &amp; pilih database → Sistem menampilkan Galeri Top-K, Bagan Alur 5-Tahap CBIR, Evaluasi FAR/FRR/EER &amp; ROC, serta Koleksi Database.
+      </div>
+    </div>
+
     <!-- Mode Switcher -->
     <div class="ml-mode-bar">
       <button class="ml-mode-btn active" id="btn-mode-db" type="button">
@@ -849,29 +860,47 @@ function renderImageDatabasePanel(panel) {
         <div style="display: flex; flex-direction: column; gap: 10px;">
           <div class="control-row">
             <div class="control-field">
-              <label>Metode Representasi Fitur</label>
+              <label>Representasi Fitur</label>
               <select id="db-param-method">
-                <option value="orb" selected>ORB (Biner - Hamming + Lowe Ratio Test)</option>
-                <option value="sift">SIFT (Float 128D - Euclidean L2 + FLANN)</option>
-                <option value="deep_embedding">Deep Learned Embedding (Cosine Distance)</option>
-                <option value="color_hist">Color Histogram (3D HSV Bhattacharyya)</option>
-                <option value="hu_moments">Hu Moments Invariant (Bentuk Kontur)</option>
+                <option value="multimodal_40d" selected>Multimodal 40D (Warna + Tekstur + Bentuk)</option>
+                <option value="multimodal_55d">Multimodal 55D (HSV + LBP/GLCM + Hu)</option>
+                <option value="color_hist">Color Histogram (HSV 24D)</option>
+                <option value="texture_lbp">Tekstur (LBP + GLCM 20D)</option>
+                <option value="hu_moments">Bentuk (Hu Moments + Geometri 11D)</option>
+                <option value="deep_embedding">Deep Embedding (Spatial-Color 134D)</option>
+                <option value="orb">ORB Keypoints (Lokal - Hamming)</option>
+                <option value="sift">SIFT Keypoints (Lokal - L2)</option>
               </select>
             </div>
             <div class="control-field">
-              <label>Jumlah Hasil (Top-K)</label>
+              <label>Metrik Jarak</label>
+              <select id="db-param-metric">
+                <option value="euclidean" selected>Euclidean Distance (L2)</option>
+                <option value="cosine">Cosine Distance (1 - cos θ)</option>
+                <option value="manhattan">Manhattan Distance (L1)</option>
+                <option value="chebyshev">Chebyshev Distance (L∞)</option>
+                <option value="bhattacharyya">Bhattacharyya Distance</option>
+              </select>
+            </div>
+            <div class="control-field">
+              <label>Tampilkan (Top-K)</label>
               <select id="db-param-topk">
-                <option value="3">Top-3 Hasil Teratas</option>
-                <option value="5" selected>Top-5 Hasil Teratas</option>
-                <option value="10">Top-10 Hasil Teratas</option>
+                <option value="3">Top-3 (Juara 1–3)</option>
+                <option value="6" selected>Top-6 (Juara 1–6)</option>
+                <option value="10">Top-10 (Juara 1–10)</option>
               </select>
             </div>
           </div>
 
           <div class="control-row">
             <div class="control-field" style="flex: 2;">
-              <label>Nilai Ambang Kemiripan Minimum (Threshold): <span id="db-thresh-val" style="color:var(--accent); font-weight:700;">50%</span></label>
-              <input type="range" id="db-param-thresh" min="10" max="95" step="5" value="50">
+              <label style="display:flex; justify-content:space-between; align-items:center;">
+                <span>Ambang Batas Jarak (T): <span id="db-thresh-val" style="color:var(--accent); font-weight:700; font-family:var(--mono);">Auto-EER</span></span>
+                <label style="display:inline-flex; align-items:center; gap:5px; font-size:11px; color:var(--accent); cursor:pointer; text-transform:none; letter-spacing:0;">
+                  <input type="checkbox" id="db-param-autoeer" checked> Auto-EER (Optimal T*)
+                </label>
+              </label>
+              <input type="range" id="db-param-thresh" min="0.05" max="0.95" step="0.01" value="0.30">
             </div>
             <div class="control-field" style="flex: 1; display:flex; align-items:center; gap:8px; margin-top:16px;">
               <input type="checkbox" id="db-param-flann">
@@ -880,7 +909,7 @@ function renderImageDatabasePanel(panel) {
           </div>
 
           <div class="explain-box" style="font-size: 12px; margin: 2px 0;">
-            💡 <strong>Alur 1-to-N:</strong> Citra uji dicocokkan ke seluruh citra di database menggunakan metrik jarak yang sesuai. Pasangan yang memenuhi batas ambang ditandai <strong>MATCH</strong>.
+            💡 <strong>Alur 1-ke-N:</strong> Citra uji dicocokkan ke seluruh koleksi database. Mode <strong>Auto-EER</strong> otomatis memilih ambang batas optimal <strong>T*</strong> pada titik perpotongan <strong>FAR == FRR</strong>.
           </div>
         </div>
       </div>
@@ -894,7 +923,7 @@ function renderImageDatabasePanel(panel) {
           </h4>
           <span id="db-badge-count" class="ml-badge-folder">
             <span class="material-symbols-outlined" style="font-size: 16px;">database</span>
-            Database Bawaan Sistem (11 Citra)
+            Database Bawaan Sistem
           </span>
         </div>
 
@@ -983,7 +1012,7 @@ function renderImageDatabasePanel(panel) {
       </button>
     </div>`;
 
-  resultEl.innerHTML = `<div class="placeholder">Unggah citra uji dan folder database, lalu klik <strong>Cari di Database</strong>.</div>`;
+  resultEl.innerHTML = `<div class="placeholder">Pilih citra uji (query) dan klik <strong>Cari di Database</strong> untuk memulai pencocokan 1-ke-N.</div>`;
 
   // Helper file reader & client-side compression (mencegah memory explosion & NetworkError)
   function readFileAsB64(file, callback) {
@@ -1094,8 +1123,26 @@ function renderImageDatabasePanel(panel) {
   // Slider Threshold
   const threshSlider = document.getElementById("db-param-thresh");
   const threshValLabel = document.getElementById("db-thresh-val");
+  const autoEerCheck = document.getElementById("db-param-autoeer");
+  let lastDbResponse = null;
+
+  function syncThreshLabel() {
+    if (autoEerCheck.checked) {
+      threshSlider.disabled = true;
+      threshValLabel.textContent = lastDbResponse && lastDbResponse.evaluation
+        ? `Auto-EER (T*=${Number(lastDbResponse.evaluation.t_eer).toFixed(3)})`
+        : "Auto-EER";
+    } else {
+      threshSlider.disabled = false;
+      threshValLabel.textContent = `T = ${Number(threshSlider.value).toFixed(2)}`;
+    }
+  }
+  syncThreshLabel();
+
+  autoEerCheck.addEventListener("change", syncThreshLabel);
   threshSlider.addEventListener("input", () => {
-    threshValLabel.textContent = `${threshSlider.value}%`;
+    autoEerCheck.checked = false;
+    syncThreshLabel();
   });
 
   // Mode Toggle Events
@@ -1153,15 +1200,17 @@ function renderImageDatabasePanel(panel) {
     `;
 
     let loadedCount = 0;
+    const hasSubfolders = imgFiles.some((f) => f.webkitRelativePath && f.webkitRelativePath.split("/").length >= 3);
     for (const file of imgFiles) {
       try {
-        const b64 = await readAndCompressImage(file, 800, 0.82);
-        customDatabaseImages.push({ filename: file.name, image: b64 });
+        const b64 = await readAndCompressImage(file, 640, 0.82);
+        const relName = (hasSubfolders && file.webkitRelativePath) ? file.webkitRelativePath : file.name;
+        customDatabaseImages.push({ filename: relName, image: b64 });
         
         // Buat mini thumbnail
         const thumbDiv = document.createElement("div");
         thumbDiv.className = "ml-db-preview-thumb";
-        thumbDiv.title = file.name;
+        thumbDiv.title = relName;
         thumbDiv.innerHTML = `<img src="${b64}"><div class="thumb-tag">${file.name}</div>`;
         previewStrip.appendChild(thumbDiv);
 
@@ -1176,8 +1225,8 @@ function renderImageDatabasePanel(panel) {
     }
 
     badgeDbCount.innerHTML = `
-      <span class="material-symbols-outlined" style="font-size: 16px; color:#64d2ff;">check_circle</span>
-      ✓ ${customDatabaseImages.length} Citra Database Siap
+      <span class="material-symbols-outlined" style="font-size: 16px; color:var(--accent);">check_circle</span>
+      ✓ ${customDatabaseImages.length} Citra Database Pengguna Siap
     `;
   }
 
@@ -1192,7 +1241,7 @@ function renderImageDatabasePanel(panel) {
     btnResetDb.style.display = "none";
     badgeDbCount.innerHTML = `
       <span class="material-symbols-outlined" style="font-size: 16px;">database</span>
-      Database Bawaan Sistem (11 Citra)
+      Database Bawaan Sistem
     `;
     folderInput.value = "";
     filesInput.value = "";
@@ -1233,6 +1282,535 @@ function renderImageDatabasePanel(panel) {
     }
   });
 
+  // Helper: interpolasi FAR & FRR di frontend saat slider threshold digeser live
+  function evalAtThreshold(ev, T) {
+    if (!ev || !ev.ok || !ev.curves) return { threshold: T, far_pct: 0, frr_pct: 0, fa_count: 0, fr_count: 0, diff_pct: 0 };
+    const ts = ev.curves.thresholds;
+    const fars = ev.curves.far_pct;
+    const frrs = ev.curves.frr_pct;
+    const clamped = Math.max(0, Math.min(1, T));
+    let idx = 0;
+    for (let i = 0; i < ts.length - 1; i++) {
+      if (clamped >= ts[i] && clamped <= ts[i + 1]) { idx = i; break; }
+      if (clamped > ts[i + 1]) idx = i + 1;
+    }
+    const t0 = ts[idx], t1 = ts[Math.min(idx + 1, ts.length - 1)];
+    const alpha = t1 > t0 ? (clamped - t0) / (t1 - t0) : 0;
+    const farPct = fars[idx] + alpha * (fars[Math.min(idx + 1, fars.length - 1)] - fars[idx]);
+    const frrPct = frrs[idx] + alpha * (frrs[Math.min(idx + 1, frrs.length - 1)] - frrs[idx]);
+    return {
+      threshold: Number(clamped.toFixed(3)),
+      far_pct: Number(farPct.toFixed(2)),
+      frr_pct: Number(frrPct.toFixed(2)),
+      fa_count: Math.round((farPct / 100) * ev.inter_total),
+      fr_count: Math.round((frrPct / 100) * ev.intra_total),
+      diff_pct: Number(Math.abs(farPct - frrPct).toFixed(2))
+    };
+  }
+
+  // Helper: SVG Dark Theme Kurva FAR vs FRR + Garis Tengah EER + Garis Slider T
+  function buildFarFrrSvg(ev, activeT) {
+    if (!ev || !ev.ok) return "";
+    const W = 500, H = 250, padL = 44, padR = 16, padT = 22, padB = 34;
+    const pw = W - padL - padR, ph = H - padT - padB;
+    const mapX = (t) => padL + t * pw;
+    const mapY = (pct) => padT + ph - (Math.max(0, Math.min(100, pct)) / 100) * ph;
+    const ts = ev.curves.thresholds, fars = ev.curves.far_pct, frrs = ev.curves.frr_pct;
+    const farPts = ts.map((t, i) => `${mapX(t).toFixed(1)},${mapY(fars[i]).toFixed(1)}`).join(" ");
+    const frrPts = ts.map((t, i) => `${mapX(t).toFixed(1)},${mapY(frrs[i]).toFixed(1)}`).join(" ");
+    const xEer = mapX(ev.t_eer), yEer = mapY(ev.eer_pct), xAct = mapX(activeT);
+
+    const gridY = [0, 20, 40, 60, 80, 100].map(v => `
+      <line x1="${padL}" y1="${mapY(v)}" x2="${W - padR}" y2="${mapY(v)}" stroke="rgba(255,255,255,0.07)" stroke-width="1"/>
+      <text x="${padL - 6}" y="${mapY(v) + 3.5}" text-anchor="end" fill="#99907c" font-size="9.5">${v}%</text>
+    `).join("");
+    const gridX = [0, 0.2, 0.4, 0.6, 0.8, 1.0].map(v => `
+      <line x1="${mapX(v)}" y1="${padT}" x2="${mapX(v)}" y2="${H - padB}" stroke="rgba(255,255,255,0.07)" stroke-width="1"/>
+      <text x="${mapX(v)}" y="${H - padB + 14}" text-anchor="middle" fill="#99907c" font-size="9.5">${v.toFixed(1)}</text>
+    `).join("");
+
+    return `
+      <svg viewBox="0 0 ${W} ${H}" style="width:100%; height:auto; display:block; background:#161515; border-radius:8px; border:1px solid var(--border);">
+        ${gridY}${gridX}
+        <rect x="${padL}" y="${padT}" width="${Math.max(0, xEer - padL)}" height="${ph}" fill="rgba(59,130,246,0.06)"/>
+        <rect x="${xEer}" y="${padT}" width="${Math.max(0, W - padR - xEer)}" height="${ph}" fill="rgba(239,68,68,0.06)"/>
+        <polyline fill="none" stroke="#ef4444" stroke-width="2.3" points="${farPts}"/>
+        <polyline fill="none" stroke="#60a5fa" stroke-width="2.3" points="${frrPts}"/>
+        <line x1="${xEer}" y1="${padT}" x2="${xEer}" y2="${H - padB}" stroke="#f2ca50" stroke-width="1.8" stroke-dasharray="4 3"/>
+        <circle cx="${xEer}" cy="${yEer}" r="4.5" fill="#f2ca50" stroke="#131313" stroke-width="1.5"/>
+        <line x1="${xAct}" y1="${padT}" x2="${xAct}" y2="${H - padB}" stroke="#a78bfa" stroke-width="2"/>
+        <rect x="${Math.min(W - 140, Math.max(padL + 4, xEer - 62))}" y="4" width="128" height="15" rx="4" fill="#2a2a2a" stroke="#f2ca50" stroke-width="0.8"/>
+        <text x="${Math.min(W - 76, Math.max(padL + 68, xEer + 2))}" y="14.5" text-anchor="middle" fill="#f2ca50" font-size="9" font-weight="700">EER T*=${ev.t_eer.toFixed(3)} (${ev.eer_pct}%)</text>
+        <text x="${padL + pw / 2}" y="${H - 4}" text-anchor="middle" fill="#d0c5af" font-size="10">Ambang Batas Jarak (Threshold T)</text>
+      </svg>`;
+  }
+
+  // Helper: SVG Dark Theme Kurva ROC & Titik Optimal Youden's J
+  function buildRocSvg(ev) {
+    if (!ev || !ev.ok) return "";
+    const W = 500, H = 250, padL = 44, padR = 16, padT = 22, padB = 34;
+    const pw = W - padL - padR, ph = H - padT - padB;
+    const mapX = (v) => padL + v * pw;
+    const mapY = (v) => padT + ph - v * ph;
+    const fprs = ev.curves.roc_fpr, tprs = ev.curves.roc_tpr;
+    const pts = fprs.map((f, i) => `${mapX(f).toFixed(1)},${mapY(tprs[i]).toFixed(1)}`).join(" ");
+    const areaPts = `${mapX(0)},${mapY(0)} ${pts} ${mapX(1)},${mapY(0)}`;
+    const yx = mapX(ev.youden.fpr), yy = mapY(ev.youden.tpr);
+
+    const gridY = [0, 0.2, 0.4, 0.6, 0.8, 1.0].map(v => `
+      <line x1="${padL}" y1="${mapY(v)}" x2="${W - padR}" y2="${mapY(v)}" stroke="rgba(255,255,255,0.07)" stroke-width="1"/>
+      <text x="${padL - 6}" y="${mapY(v) + 3.5}" text-anchor="end" fill="#99907c" font-size="9.5">${Math.round(v * 100)}%</text>
+    `).join("");
+    const gridX = [0, 0.2, 0.4, 0.6, 0.8, 1.0].map(v => `
+      <line x1="${mapX(v)}" y1="${padT}" x2="${mapX(v)}" y2="${H - padB}" stroke="rgba(255,255,255,0.07)" stroke-width="1"/>
+      <text x="${mapX(v)}" y="${H - padB + 14}" text-anchor="middle" fill="#99907c" font-size="9.5">${v.toFixed(1)}</text>
+    `).join("");
+
+    return `
+      <svg viewBox="0 0 ${W} ${H}" style="width:100%; height:auto; display:block; background:#161515; border-radius:8px; border:1px solid var(--border);">
+        ${gridY}${gridX}
+        <polygon points="${areaPts}" fill="rgba(34,197,94,0.12)"/>
+        <line x1="${mapX(0)}" y1="${mapY(0)}" x2="${mapX(1)}" y2="${mapY(1)}" stroke="#99907c" stroke-width="1.2" stroke-dasharray="4 4"/>
+        <polyline fill="none" stroke="#22c55e" stroke-width="2.4" points="${pts}"/>
+        <circle cx="${yx}" cy="${yy}" r="5" fill="#f2ca50" stroke="#131313" stroke-width="1.5"/>
+        <rect x="${Math.min(W - 142, yx + 8)}" y="${Math.max(padT + 2, yy - 10)}" width="126" height="16" rx="4" fill="#2a2a2a" stroke="#f2ca50" stroke-width="0.8"/>
+        <text x="${Math.min(W - 79, yx + 71)}" y="${Math.max(padT + 13, yy + 1)}" text-anchor="middle" fill="#f2ca50" font-size="9" font-weight="700">Youden's J (T=${ev.youden.t.toFixed(2)})</text>
+        <text x="${padL + pw / 2}" y="${H - 4}" text-anchor="middle" fill="#d0c5af" font-size="10">FPR (False Positive Rate / Fall-out)</text>
+      </svg>`;
+  }
+
+  function renderBab14InlineUI(data) {
+    lastDbResponse = data;
+    syncThreshLabel();
+    const ev = data.evaluation || {};
+    const ae = data.active_eval || {};
+    const best = data.best_candidate;
+    let activeStepIdx = 4; // Default highlight tahap 5 (Keputusan) seperti referensi
+    let activeCatFilter = "ALL";
+    let activeTab = "tab-hasil";
+
+    function buildStepDetailHTML(step, idx) {
+      const isLast = idx === (data.steps.length - 1);
+      const badgeTxt = isLast ? (data.is_match ? "✓ MATCH (DITERIMA)" : "✗ NO-MATCH (DITOLAK)") : "SELESAI";
+      const badgeCls = isLast ? (data.is_match ? "match" : "nomatch") : "match";
+      const metricsHtml = step.metrics
+        ? Object.entries(step.metrics).map(([k, v]) => `
+            <div class="b14-sd-metric-item">
+              <span>${k.replace(/_/g, " ")}</span>
+              <strong>${v}</strong>
+            </div>`).join("")
+        : "";
+      return `
+        <div class="b14-sd-top">
+          <div class="b14-sd-title-wrap">
+            <span class="b14-sd-pill">LANGKAH ${idx + 1} DARI ${data.steps.length}</span>
+            <h4>${step.title}</h4>
+          </div>
+          <span class="b14-sd-badge ${badgeCls}">${badgeTxt}</span>
+        </div>
+        <p class="b14-sd-desc">${step.explanation || ""}</p>
+        ${step.image ? `<div style="text-align:center; background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:10px;"><img src="${step.image}" alt="${step.title}" style="max-width:100%; max-height:280px; border-radius:6px;"></div>` : ""}
+        ${step.formula ? `
+          <div class="b14-formula-box">
+            <div class="b14-formula-label">Σ FORMULASI MATEMATIS &amp; ATURAN KOMPUTASI</div>
+            <div class="b14-formula-code">${step.formula}</div>
+          </div>` : ""}
+        ${metricsHtml ? `<div class="b14-sd-metrics-grid">${metricsHtml}</div>` : ""}
+      `;
+    }
+
+    function buildAnalysisHTML(T) {
+      const liveEv = evalAtThreshold(ev, T);
+      const tEer = ev.ok ? ev.t_eer : T;
+      const zone = Math.abs(T - tEer) <= 0.02
+        ? { cls: "optimal", txt: "SEIMBANG (EER OPTIMAL)" }
+        : (T < tEer ? { cls: "strict", txt: "ZONA KETAT (FRR NAIK)" } : { cls: "loose", txt: "ZONA LONGGAR (FAR NAIK)" });
+
+      return `
+        <!-- 4 KPI Cards -->
+        <div class="b14-kpi-grid">
+          <div class="b14-kpi-card kpi-red">
+            <div class="b14-kpi-head"><span>FAR (SALAH TERIMA)</span><span class="material-symbols-outlined">warning</span></div>
+            <div class="b14-kpi-val" style="color:#f87171;">${liveEv.far_pct}%</div>
+            <div class="b14-kpi-sub">${liveEv.fa_count} dari ${ev.inter_total || 0} pasangan beda jenis</div>
+            <div class="b14-kpi-foot">Citra beda kategori keliru dianggap MATCH (Jarak ≤ T)</div>
+          </div>
+          <div class="b14-kpi-card kpi-blue">
+            <div class="b14-kpi-head"><span>FRR (SALAH TOLAK)</span><span class="material-symbols-outlined">block</span></div>
+            <div class="b14-kpi-val" style="color:#60a5fa;">${liveEv.frr_pct}%</div>
+            <div class="b14-kpi-sub">${liveEv.fr_count} dari ${ev.intra_total || 0} pasangan sejenis</div>
+            <div class="b14-kpi-foot">Citra sejenis keliru dianggap NO-MATCH (Jarak &gt; T)</div>
+          </div>
+          <div class="b14-kpi-card kpi-amber">
+            <div class="b14-kpi-head"><span>GARIS TENGAH EER (T*)</span><span class="material-symbols-outlined">balance</span></div>
+            <div class="b14-kpi-val" style="color:var(--accent);">T* = ${ev.ok ? ev.t_eer.toFixed(3) : "-"}</div>
+            <div class="b14-kpi-sub">Tingkat EER: ${ev.ok ? ev.eer_pct : 0}% (FAR == FRR)</div>
+            <div class="b14-kpi-foot">Titik perpotongan kompromi paling adil</div>
+          </div>
+          <div class="b14-kpi-card kpi-teal">
+            <div class="b14-kpi-head"><span>THRESHOLD AKTIF (T)</span><span class="material-symbols-outlined">tune</span></div>
+            <div class="b14-kpi-val-row">
+              <div class="b14-kpi-val" style="color:#2dd4bf;">T = ${liveEv.threshold.toFixed(3)}</div>
+              <span class="b14-zone-badge ${zone.cls}">${zone.txt}</span>
+            </div>
+            <div class="b14-kpi-sub">Selisih |FAR − FRR|: ${liveEv.diff_pct}%</div>
+            <div class="b14-kpi-foot">Geser slider di bawah untuk simulasi langsung</div>
+          </div>
+        </div>
+
+        <!-- Live Threshold Simulator Bar -->
+        <div class="explain-box" style="margin-bottom:14px; display:flex; align-items:center; gap:14px; flex-wrap:wrap;">
+          <div style="font-size:12px; font-weight:700; color:var(--accent); white-space:nowrap;">
+            Simulasi Ambang Batas T:
+          </div>
+          <input type="range" id="b14-live-t-slider" min="0.01" max="0.99" step="0.005" value="${T}" style="flex:1; min-width:180px; accent-color:var(--accent);">
+          <span style="font-family:var(--mono); font-size:12px; color:var(--text);">T = <strong>${liveEv.threshold.toFixed(3)}</strong></span>
+          <button type="button" id="b14-btn-snap-eer" class="ml-btn-gold" style="padding:5px 10px; font-size:11px;">
+            Reset ke Optimal EER (T*=${ev.ok ? ev.t_eer.toFixed(3) : "0.300"})
+          </button>
+        </div>
+
+        <!-- 2 Charts Side-by-Side -->
+        <div class="b14-charts-grid">
+          <div class="b14-chart-card">
+            <div class="b14-chart-head">
+              <div>
+                <h4>1. Kurva FAR vs FRR (Garis Tengah EER)</h4>
+                <p>Penentuan ambang batas optimal T* pada titik potong FAR == FRR</p>
+              </div>
+              <span class="b14-chart-badge amber">EER: ${ev.ok ? ev.eer_pct : 0}% (T*=${ev.ok ? ev.t_eer.toFixed(3) : "-"})</span>
+            </div>
+            ${buildFarFrrSvg(ev, T)}
+            <div class="b14-chart-legend">
+              <span><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#ef4444;"></i> FAR (Salah Terima)</span>
+              <span><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#60a5fa;"></i> FRR (Salah Tolak)</span>
+              <span><i style="display:inline-block;width:12px;border-top:2px dashed #f2ca50;"></i> Garis EER (T*)</span>
+              <span><i style="display:inline-block;width:12px;height:2px;background:#a78bfa;"></i> Slider Aktif (T)</span>
+            </div>
+            <div class="b14-zones-strip">
+              <div class="b14-zone-box blue"><strong>Zona Ketat (T &lt; T*)</strong><span>FRR Tinggi (banyak sejenis ditolak)</span></div>
+              <div class="b14-zone-box amber"><strong>Ekuilibrium EER</strong><span>Keseimbangan Ideal</span></div>
+              <div class="b14-zone-box red"><strong>Zona Longgar (T &gt; T*)</strong><span>FAR Tinggi (banyak beda diterima)</span></div>
+            </div>
+          </div>
+
+          <div class="b14-chart-card">
+            <div class="b14-chart-head">
+              <div>
+                <h4>2. Kurva ROC (Receiver Operating Characteristic)</h4>
+                <p>True Positive Rate (Sensitivity) vs False Positive Rate (1 - Specificity)</p>
+              </div>
+              <span class="b14-chart-badge green">AUC: ${ev.ok ? ev.auc.toFixed(3) : "-"}</span>
+            </div>
+            ${buildRocSvg(ev)}
+            <div class="b14-chart-legend">
+              <span><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#22c55e;"></i> Kurva ROC Sistem</span>
+              <span><i style="display:inline-block;width:12px;border-top:2px dashed #99907c;"></i> Garis Acak (AUC = 0.5)</span>
+              <span><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#f2ca50;"></i> Titik Optimal Youden's J</span>
+            </div>
+            <div class="explain-box" style="margin:0; font-size:11.5px;">
+              <strong>Interpretasi Area Under Curve (AUC = ${ev.ok ? ev.auc.toFixed(3) : "-"}):</strong>
+              ${ev.ok && ev.auc >= 0.85
+                ? "Skor AUC di atas 0.85 menandakan fitur ekstraksi memiliki daya pisah sangat andal dalam membedakan citra sejenis vs berbeda."
+                : "Skor AUC menunjukkan tingkat separabilitas fitur antar kategori pada database aktif saat ini."}
+            </div>
+          </div>
+        </div>
+
+        <!-- 4 Bottom Stats Cards -->
+        <div class="b14-stats-grid">
+          <div class="b14-stat-card st-green">
+            <div class="b14-stat-lbl">Rata-rata Jarak Intra-Class (Sejenis)</div>
+            <div class="b14-stat-val" style="color:#22c55e;">${ev.ok ? `${ev.intra_mean} (±${ev.intra_std})` : "-"}</div>
+            <div class="b14-stat-desc">Jarak antar citra dalam kategori yang sama (harus kecil)</div>
+          </div>
+          <div class="b14-stat-card st-red">
+            <div class="b14-stat-lbl">Rata-rata Jarak Inter-Class (Beda Jenis)</div>
+            <div class="b14-stat-val" style="color:#f87171;">${ev.ok ? `${ev.inter_mean} (±${ev.inter_std})` : "-"}</div>
+            <div class="b14-stat-desc">Jarak antar citra beda kategori (harus besar)</div>
+          </div>
+          <div class="b14-stat-card st-amber">
+            <div class="b14-stat-lbl">Nilai Ambang Batas Optimal (T*)</div>
+            <div class="b14-stat-val" style="color:var(--accent);">T* = ${ev.ok ? ev.t_eer.toFixed(3) : "-"}</div>
+            <div class="b14-stat-desc">Dipilih dari titik perpotongan EER (FAR == FRR)</div>
+          </div>
+          <div class="b14-stat-card st-blue">
+            <div class="b14-stat-lbl">Total Pasangan Analisis</div>
+            <div class="b14-stat-val" style="color:#60a5fa;">${ev.ok ? `${ev.total_pairs} Pasang` : "-"}</div>
+            <div class="b14-stat-desc">${ev.ok ? `(${ev.intra_total} Intra, ${ev.inter_total} Inter) · N*(N-1)/2` : ""}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function buildKoleksiHTML() {
+      const cats = Object.entries(data.categories_summary || {});
+      const catalog = data.db_catalog || [];
+      const filtered = activeCatFilter === "ALL" ? catalog : catalog.filter(it => it.category === activeCatFilter);
+      return `
+        <div class="b14-db-toolbar">
+          <div style="font-size:12.5px; color:var(--text);">
+            Total <strong>${catalog.length}</strong> citra terindeks dalam <strong>${cats.length}</strong> kategori.
+            <span style="color:var(--text-faint); font-size:11.5px;">(Klik citra mana saja untuk menjadikannya Citra Uji)</span>
+          </div>
+          <div style="font-size:11.5px; color:var(--accent); font-family:var(--mono);">
+            ${data.is_custom_db ? "Database Unggahan Pengguna" : "Database Bawaan Sistem"}
+          </div>
+        </div>
+        <div class="b14-cat-filter-bar">
+          <button type="button" class="b14-cat-chip ${activeCatFilter === "ALL" ? "active" : ""}" data-cat="ALL">Semua (${catalog.length})</button>
+          ${cats.map(([cName, cCount]) => `
+            <button type="button" class="b14-cat-chip ${activeCatFilter === cName ? "active" : ""}" data-cat="${cName}">${cName} (${cCount})</button>
+          `).join("")}
+        </div>
+        <div class="b14-db-catalog-grid">
+          ${filtered.slice(0, 120).map(it => `
+            <div class="b14-db-item-card" data-pick-sample="${it.filename}" title="Klik untuk jadikan Citra Uji: ${it.filename}">
+              <div class="b14-db-item-thumb">
+                <img src="${it.thumb_b64}" alt="${it.display_name}">
+                <span class="b14-db-item-cat">${it.category}</span>
+              </div>
+              <div class="b14-db-item-name">${it.display_name}</div>
+              <div class="b14-db-item-dim">${it.width}×${it.height} px</div>
+            </div>
+          `).join("")}
+        </div>
+      `;
+    }
+
+    function renderAll() {
+      const verdictCls = data.is_match ? "match" : "nomatch";
+      const html = `
+        <div class="ml-container">
+          <!-- Sub-Tabs Bar (Mengadopsi Struktur Menu Referensi dalam Tema Gelap TaksuCitra) -->
+          <div class="b14-tabs-bar">
+            <button type="button" class="b14-tab-btn ${activeTab === "tab-hasil" ? "active" : ""}" data-b14-tab="tab-hasil">
+              <span class="material-symbols-outlined">emoji_events</span>
+              Hasil Peringkat (Top-${data.top_candidates.length}) &amp; Alur CBIR
+            </button>
+            <button type="button" class="b14-tab-btn ${activeTab === "tab-analisis" ? "active" : ""}" data-b14-tab="tab-analisis">
+              <span class="material-symbols-outlined">monitoring</span>
+              Analisis Ambang Batas (FAR/FRR/EER &amp; ROC)
+            </button>
+            <button type="button" class="b14-tab-btn ${activeTab === "tab-koleksi" ? "active" : ""}" data-b14-tab="tab-koleksi">
+              <span class="material-symbols-outlined">collections</span>
+              Koleksi Database (${data.all_results_count} Citra)
+            </button>
+          </div>
+
+          <!-- TAB 1: HASIL PERINGKAT & BAGAN ALUR 5-TAHAP -->
+          <div class="b14-tab-pane ${activeTab === "tab-hasil" ? "active" : ""}" id="b14-pane-hasil">
+            <div class="b14-verdict ${verdictCls}">
+              <div class="b14-verdict-icon">
+                <span class="material-symbols-outlined">${data.is_match ? "check_circle" : "cancel"}</span>
+              </div>
+              <div class="b14-verdict-body">
+                <div class="b14-verdict-top">
+                  <span class="b14-status-pill">${data.is_match ? "STATUS: MATCH (DITERIMA)" : "STATUS: NO-MATCH (DITOLAK)"}</span>
+                  <span class="b14-verdict-params">${data.method_label} · ${data.metric_label} · T = ${data.threshold}</span>
+                </div>
+                <div class="b14-verdict-headline">${data.summary}</div>
+                <div class="b14-verdict-risk">
+                  Risiko Ambang Batas: <strong>FAR = ${ae.far_pct}%</strong> (salah terima) &amp; <strong>FRR = ${ae.frr_pct}%</strong> (salah tolak) | Titik EER = <strong>${ev.ok ? ev.eer_pct : 0}%</strong>
+                </div>
+              </div>
+              <div class="b14-verdict-right">
+                <div>Juara #1: <strong style="color:var(--accent);">${best ? best.category : "-"}</strong></div>
+                <div>Jarak: <strong>${best ? best.distance : "-"}</strong></div>
+                <div>Kemiripan: <strong>${best ? best.similarity_pct + "%" : "-"}</strong></div>
+                <div style="font-family:var(--mono); font-size:10.5px;">${data.timing_ms} ms</div>
+              </div>
+            </div>
+
+            <!-- Query vs Galeri Top-K -->
+            <div class="ml-db-layout" style="margin-bottom:16px;">
+              <div class="ml-db-query-card">
+                <h4><span class="material-symbols-outlined">target</span> Citra Uji (Query)</h4>
+                <div class="ml-db-query-thumb"><img src="${data.query_thumb || (queryB64 || "")}"></div>
+                <div style="font-size: 11.5px; color: var(--text-dim);">
+                  <div>Metode: <strong>${data.method.toUpperCase()} (${data.feature_dim}D)</strong></div>
+                  <div>Metrik: <strong>${data.metric}</strong></div>
+                  <div>Ambang T: <strong>${data.threshold}</strong></div>
+                  <div>Lolos Ambang: <strong style="color:var(--accent);">${data.matched_count} dari ${data.all_results_count}</strong></div>
+                </div>
+              </div>
+              <div class="ml-db-results-container">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                  <h4 style="margin:0; font-size:13px; color:var(--accent);">Galeri Peringkat Teratas (Top-${data.top_candidates.length})</h4>
+                  <span style="font-size:11px; color:var(--text-faint);">Diurutkan berdasarkan jarak terkecil</span>
+                </div>
+                <div class="b14-topk-grid">
+                  ${data.top_candidates.map((c, idx) => `
+                    <div class="b14-cand-card ${c.threshold_met ? "matched" : "nomatch"}">
+                      <div class="b14-cand-top">
+                        <span class="b14-rank-badge ${idx === 0 ? "r1" : idx === 1 ? "r2" : idx === 2 ? "r3" : "rn"}">#${idx + 1}</span>
+                        <span class="b14-cat-pill">${c.category}</span>
+                      </div>
+                      <div class="b14-cand-thumb"><img src="${c.thumb_b64}" alt="${c.display_name}"></div>
+                      <div class="b14-cand-name" title="${c.filename}">${c.display_name}</div>
+                      <div class="b14-cand-metrics">
+                        <span>Kemiripan: <strong>${c.score}%</strong></span>
+                        <span>Jarak: <strong>${c.distance}</strong></span>
+                      </div>
+                      <div class="b14-sim-bar"><div class="b14-sim-fill ${c.threshold_met ? "matched" : "nomatch"}" style="width:${c.score}%"></div></div>
+                      <div class="b14-cand-status ${c.threshold_met ? "match" : "nomatch"}">${c.threshold_met ? "✓ MATCH" : "✗ NO-MATCH"}</div>
+                    </div>
+                  `).join("")}
+                </div>
+              </div>
+            </div>
+
+            <!-- Bagan Alur Ilmiah 5-Tahap CBIR -->
+            <div style="margin-top:8px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:8px;">
+                <h4 style="margin:0; color:var(--accent); font-size:13.5px;">Bagan Alur Ilmiah Pencocokan Database (5-Tahap CBIR)</h4>
+                <span style="font-size:11px; color:var(--text-faint);">Klik tiap tahap untuk inspeksi visual &amp; formulasi matematis</span>
+              </div>
+              <div class="b14-stepper-row">
+                ${data.steps.map((s, idx) => `
+                  <button type="button" class="b14-step-pill ${idx === activeStepIdx ? "active" : ""}" data-b14-step="${idx}">
+                    <span class="b14-step-num">${idx + 1}</span>
+                    <span class="b14-step-name">${s.title}</span>
+                    <span class="b14-step-status">${idx === data.steps.length - 1 ? (data.is_match ? "MATCH" : "NO-MATCH") : "Selesai"}</span>
+                  </button>
+                  ${idx < data.steps.length - 1 ? `<span class="b14-step-arrow">›</span>` : ""}
+                `).join("")}
+              </div>
+              <div class="b14-step-detail" id="b14-step-detail-box">
+                ${buildStepDetailHTML(data.steps[activeStepIdx], activeStepIdx)}
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 2: ANALISIS AMBANG BATAS (FAR/FRR/EER & ROC) -->
+          <div class="b14-tab-pane ${activeTab === "tab-analisis" ? "active" : ""}" id="b14-pane-analisis">
+            ${buildAnalysisHTML(data.threshold)}
+          </div>
+
+          <!-- TAB 3: KOLEKSI DATABASE -->
+          <div class="b14-tab-pane ${activeTab === "tab-koleksi" ? "active" : ""}" id="b14-pane-koleksi">
+            ${buildKoleksiHTML()}
+          </div>
+        </div>
+      `;
+
+      resultEl.innerHTML = html;
+      bindResultEvents();
+    }
+
+    function bindResultEvents() {
+      // Tab switching
+      resultEl.querySelectorAll("[data-b14-tab]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          activeTab = btn.getAttribute("data-b14-tab");
+          resultEl.querySelectorAll("[data-b14-tab]").forEach(b => b.classList.toggle("active", b === btn));
+          resultEl.querySelectorAll(".b14-tab-pane").forEach(p => {
+            p.classList.toggle("active", p.id === activeTab.replace("tab-", "b14-pane-"));
+          });
+        });
+      });
+
+      // Stepper pill click
+      resultEl.querySelectorAll("[data-b14-step]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          activeStepIdx = parseInt(btn.getAttribute("data-b14-step"), 10);
+          resultEl.querySelectorAll("[data-b14-step]").forEach(b => b.classList.toggle("active", b === btn));
+          const box = document.getElementById("b14-step-detail-box");
+          if (box) box.innerHTML = buildStepDetailHTML(data.steps[activeStepIdx], activeStepIdx);
+        });
+      });
+
+      // Live threshold slider inside Tab 2
+      const liveSlider = document.getElementById("b14-live-t-slider");
+      const snapBtn = document.getElementById("b14-btn-snap-eer");
+      if (liveSlider) {
+        liveSlider.addEventListener("input", () => {
+          const val = parseFloat(liveSlider.value);
+          const pane = document.getElementById("b14-pane-analisis");
+          if (pane) {
+            pane.innerHTML = buildAnalysisHTML(val);
+            bindAnalysisSliderOnly();
+          }
+        });
+      }
+      if (snapBtn) {
+        snapBtn.addEventListener("click", () => {
+          const val = ev.ok ? ev.t_eer : 0.30;
+          const pane = document.getElementById("b14-pane-analisis");
+          if (pane) {
+            pane.innerHTML = buildAnalysisHTML(val);
+            bindAnalysisSliderOnly();
+          }
+        });
+      }
+
+      // Category filter & pick sample in Tab 3
+      bindKoleksiEvents();
+    }
+
+    function bindAnalysisSliderOnly() {
+      const liveSlider = document.getElementById("b14-live-t-slider");
+      const snapBtn = document.getElementById("b14-btn-snap-eer");
+      if (liveSlider) {
+        liveSlider.addEventListener("input", () => {
+          const val = parseFloat(liveSlider.value);
+          const pane = document.getElementById("b14-pane-analisis");
+          if (pane) {
+            pane.innerHTML = buildAnalysisHTML(val);
+            bindAnalysisSliderOnly();
+          }
+        });
+      }
+      if (snapBtn) {
+        snapBtn.addEventListener("click", () => {
+          const val = ev.ok ? ev.t_eer : 0.30;
+          const pane = document.getElementById("b14-pane-analisis");
+          if (pane) {
+            pane.innerHTML = buildAnalysisHTML(val);
+            bindAnalysisSliderOnly();
+          }
+        });
+      }
+    }
+
+    function bindKoleksiEvents() {
+      resultEl.querySelectorAll("[data-cat]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          activeCatFilter = btn.getAttribute("data-cat");
+          const pane = document.getElementById("b14-pane-koleksi");
+          if (pane) {
+            pane.innerHTML = buildKoleksiHTML();
+            bindKoleksiEvents();
+          }
+        });
+      });
+      resultEl.querySelectorAll("[data-pick-sample]").forEach(card => {
+        card.addEventListener("click", () => {
+          const fn = card.getAttribute("data-pick-sample");
+          const found = (data.db_catalog || []).find(it => it.filename === fn);
+          if (found) {
+            if (data.is_custom_db) {
+              const customItem = customDatabaseImages.find(it => it.filename === fn);
+              if (customItem) setQueryImage(customItem.image, fn);
+            } else {
+              clearQueryImage();
+              qSample.value = fn;
+              qSlot.innerHTML = `
+                <img src="${found.thumb_b64}" alt="${found.display_name}">
+                <span class="du-overlay-hint">Terpilih: ${found.display_name}</span>
+              `;
+              qSlot.classList.add("filled");
+            }
+            activeTab = "tab-hasil";
+            document.getElementById("btn-db-search").click();
+          }
+        });
+      });
+    }
+
+    renderAll();
+  }
+
   // Tombol Cari di Database (1-to-N)
   document.getElementById("btn-db-search").addEventListener("click", async () => {
     const btn = document.getElementById("btn-db-search");
@@ -1242,8 +1820,9 @@ function renderImageDatabasePanel(panel) {
     const payload = {
       params: {
         method: document.getElementById("db-param-method").value,
-        threshold: parseFloat(threshSlider.value) / 100.0,
-        top_k: parseInt(document.getElementById("db-param-topk").value),
+        metric: document.getElementById("db-param-metric").value,
+        threshold: autoEerCheck.checked ? "auto" : parseFloat(threshSlider.value),
+        top_k: parseInt(document.getElementById("db-param-topk").value, 10),
         use_flann: document.getElementById("db-param-flann").checked,
         custom_database: (!useSystemDb && customDatabaseImages.length > 0) ? customDatabaseImages : null
       }
@@ -1266,74 +1845,7 @@ function renderImageDatabasePanel(panel) {
       const data = await res.json();
       if (!res.ok || !data.ok) throw new Error(data.error || "Gagal memproses pencocokan database.");
 
-      // Render Galeri Khusus 1-ke-Banyak + Pipeline Lengkap
-      let customHTML = `
-        <div class="ml-container">
-          <!-- Banner Keputusan -->
-          <div class="ml-verdict-banner" style="background: ${data.result.metrics.matched_count > 0 ? "rgba(100,210,255,0.12)" : "rgba(255,100,100,0.12)"}; border-color: ${data.result.metrics.matched_count > 0 ? "#64d2ff" : "#ff7777"}; color: ${data.result.metrics.matched_count > 0 ? "#64d2ff" : "#ff9999"};">
-            <span class="material-symbols-outlined">${data.result.metrics.matched_count > 0 ? "verified" : "error"}</span>
-            <span>${data.summary}</span>
-            <span style="margin-left: auto; font-family: var(--mono); font-size: 11px;">${data.timing_ms} ms</span>
-          </div>
-
-          <!-- Tampilan Antarmuka Dua Kolom: Citra Uji vs Galeri Hasil Teratas -->
-          <div class="ml-db-layout">
-            <!-- Kolom Kiri: Citra Uji -->
-            <div class="ml-db-query-card">
-              <h4><span class="material-symbols-outlined">target</span> Citra Uji (Query)</h4>
-              <div class="ml-db-query-thumb">
-                <img src="${data.query_thumb || (queryB64 || '')}">
-              </div>
-              <div style="font-size: 11.5px; color: var(--text-dim);">
-                <div>Metode: <strong>${data.method.toUpperCase()}</strong></div>
-                <div>Ambang Batas: <strong>${data.threshold}%</strong></div>
-                <div>Basis Data: <strong>${!useSystemDb && customDatabaseImages.length > 0 ? "Folder Pengguna (" + customDatabaseImages.length + " citra)" : "Database Sistem (11 citra)"}</strong></div>
-                <div>Lolos Ambang: <strong style="color:var(--accent);">${data.result.metrics.matched_count} dari ${data.all_results_count}</strong></div>
-              </div>
-            </div>
-
-            <!-- Kolom Kanan: Galeri Top-K Hasil Database -->
-            <div class="ml-db-results-container">
-              <div style="display: flex; justify-content: space-between; align-items: center;">
-                <h4 style="margin: 0; font-size: 13px; color: var(--accent);">
-                  Galeri Hasil Teratas (Top-${data.top_candidates.length} Hasil)
-                </h4>
-                <span style="font-size: 11px; color: var(--text-dim);">Urutan skor kemiripan tertinggi</span>
-              </div>
-              <div class="ml-db-grid">
-                ${data.top_candidates.map((c, idx) => `
-                  <div class="ml-db-card ${c.threshold_met ? "matched" : "non-matched"}">
-                    <span class="ml-db-rank">#${idx + 1}</span>
-                    <div class="ml-db-thumb-wrapper">
-                      <img src="${c.thumb_b64}" alt="${c.filename}">
-                    </div>
-                    <div class="ml-db-name" title="${c.filename}">${c.filename}</div>
-                    <div class="ml-db-meta">
-                      <span>Kemiripan:</span>
-                      <span class="ml-db-score-val">${c.score}%</span>
-                    </div>
-                    <div class="ml-db-meta">
-                      <span>Jarak:</span>
-                      <span>${c.distance}</span>
-                    </div>
-                    <div class="ml-badge-status ${c.threshold_met ? "match" : "nonmatch"}">
-                      ${c.threshold_met ? "✓ MATCH" : "✗ NON-MATCH"}
-                    </div>
-                  </div>
-                `).join("")}
-              </div>
-            </div>
-          </div>
-
-          <!-- Bagian Detail Stepper Pipeline Lengkap -->
-          <div style="margin-top: 20px;">
-            <h4 style="color: var(--accent); margin-bottom: 8px;">Tahapan Proses Ekstraksi & Pencocokan Sistem</h4>
-            ${renderMLGenericStepPipeline(data)}
-          </div>
-        </div>`;
-
-      resultEl.innerHTML = customHTML;
-      if (typeof setupMLStepperEvents === "function") setupMLStepperEvents();
+      renderBab14InlineUI(data);
 
     } catch (err) {
       let errText = err.message || "";

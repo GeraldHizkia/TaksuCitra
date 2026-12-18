@@ -1606,17 +1606,16 @@ const PANELS = {
   },
 
   "ml-database": {
-    title: "Pencocokan Citra 1-vs-Database (§18)",
-    desc: "Pencocokan citra uji terhadap kumpulan database (1-to-N) dengan offline indexing, online query matching, thresholding, dan galeri Top-K.",
+    title: "Citra Database (1-ke-N) & Ambang Batas EER (§18)",
+    desc: "Mencocokkan citra uji ke database koleksi referensi dengan evaluasi ilmiah FAR/FRR/EER, Kurva ROC/AUC, Bagan Alur 5-Tahap, dan Galeri Top-K.",
     endpoint: "/api/matching/database",
     customUI: "image-database",
     fields: [
-      { type: "select", name: "method", label: "Representasi Fitur", options: [["orb", "ORB (Biner - Hamming + Lowe Ratio)"], ["sift", "SIFT (Float 128D - Euclidean L2 + FLANN)"], ["deep_embedding", "Deep Learned Embedding (Cosine Distance)"], ["color_hist", "Color Histogram (3D HSV Bhattacharyya)"], ["hu_moments", "Hu Moments Invariant (Bentuk Kontur)"]], value: "orb" },
-      { type: "slider", name: "threshold", label: "Nilai Ambang / Threshold (%)", min: 10, max: 95, step: 5, value: 50 },
-      { type: "select", name: "top_k", label: "Jumlah Hasil Teratas (Top-K)", options: [["3", "Top-3 Hasil"], ["5", "Top-5 Hasil"], ["10", "Top-10 Hasil"]], value: "5" },
-      { type: "checkbox", name: "use_flann", label: "Gunakan FLANN Matcher (untuk SIFT)", value: false }
+      { type: "select", name: "method", label: "Representasi Fitur", options: [["multimodal_40d", "Multimodal 40D (Warna + Tekstur + Bentuk)"], ["multimodal_55d", "Multimodal 55D (HSV + LBP/GLCM + Hu)"], ["color_hist", "Color Histogram (HSV 24D)"], ["texture_lbp", "Tekstur (LBP + GLCM 20D)"], ["hu_moments", "Bentuk (Hu Moments + Geometri 11D)"], ["deep_embedding", "Deep Embedding (Spatial-Color 134D)"], ["orb", "ORB Keypoints (Lokal - Hamming)"], ["sift", "SIFT Keypoints (Lokal - L2)"]], value: "multimodal_40d" },
+      { type: "select", name: "metric", label: "Metrik Jarak", options: [["euclidean", "Euclidean Distance (L2)"], ["cosine", "Cosine Distance (1 - cos θ)"], ["manhattan", "Manhattan Distance (L1)"], ["chebyshev", "Chebyshev Distance (L∞)"], ["bhattacharyya", "Bhattacharyya Distance"]], value: "euclidean" },
+      { type: "select", name: "top_k", label: "Tampilkan", options: [["3", "Top-3 (Juara 1–3)"], ["6", "Top-6 (Juara 1–6)"], ["10", "Top-10 (Juara 1–10)"]], value: "6" }
     ],
-    explain: "Pra-ekstraksi representasi fitur secara luring (offline) memungkinkan pencarian real-time pada ribuan gambar tanpa komputasi ulang.",
+    explain: "Evaluasi ilmiah ambang batas optimal T* melalui perpotongan FAR == FRR (Equal Error Rate) dan Kurva ROC/AUC pada seluruh kombinasi pasangan database N×(N-1)/2.",
     render: (data) => renderMLGenericStepPipeline(data)
   },
   "ml-audio-dtw": {
