@@ -87,7 +87,12 @@ for y in range(20, h-20, 25):
             cv2.rectangle(img_code, (x, y), (x+20, y+20), (10, 10, 10), -1)
 cv2.imwrite(os.path.join(DB_IMAGES_DIR, "db_pattern_blocks.jpg"), img_code)
 
-print(f"Database citra siap ({len(os.listdir(DB_IMAGES_DIR))} citra di {DB_IMAGES_DIR})")
+# Hapus cache lama agar otomatis dibangun ulang dengan database baru
+cache_file = os.path.join(DB_IMAGES_DIR, "feature_index.pkl")
+if os.path.exists(cache_file):
+    os.remove(cache_file)
+
+print(f"Database citra siap ({len(os.listdir(DB_IMAGES_DIR))} file di {DB_IMAGES_DIR})")
 
 
 # =============================================================================
