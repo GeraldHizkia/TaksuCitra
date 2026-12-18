@@ -693,6 +693,27 @@ FE_PIPELINE_MAP = {
 FE_NEEDS_COLOR = {"color_statistics_multispace", "color_histogram_per_channel", "glcm_color", "resnet50_embedding"}
 
 
+def _coerce_fe_params(params):
+    """HTML range/select inputs send numbers as strings; coerce numeric strings."""
+    if not isinstance(params, dict):
+        return {}
+    out = {}
+    for k, v in params.items():
+        if isinstance(v, str):
+            s = v.strip()
+            if s.isdigit() or (s.startswith("-") and s[1:].isdigit()):
+                out[k] = int(s)
+                continue
+            if "." in s:
+                try:
+                    out[k] = float(s)
+                    continue
+                except ValueError:
+                    pass
+        out[k] = v
+    return out
+
+
 @app.route("/api/fe/run", methods=["POST"])
 def api_fe_run():
     """Dispatch generik untuk semua panel 1-citra di Feature Extraction Lab."""
@@ -706,7 +727,7 @@ def api_fe_run():
     img_bgr = resize_max(img_bgr, 480)  # citra tekstur/GLCM/LBP cukup kecil, biar cepat & konsisten
     img_gray = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2GRAY)
 
-    params = data.get("params", {})
+    params = _coerce_fe_params(data.get("params", {}))
     pipeline_fn = getattr(fep, f"pipeline_{fn_name}")
 
     try:
@@ -780,7 +801,7 @@ def api_fe_matching_engine():
     img2_gray = cv2.cvtColor(img2_bgr, cv2.COLOR_BGR2GRAY)
 
     feature_kind = data.get("feature_kind", "continuous")
-    params = data.get("params", {})
+    params = _coerce_fe_params(data.get("params", {}))
 
     try:
         result = fep.pipeline_matching_engine(img1_gray, img1_bgr, img2_gray, img2_bgr,
@@ -802,7 +823,7 @@ def api_fe_stress_test():
     img_bgr, _ = load_image_from_request()
     img_bgr = resize_max(img_bgr, 480)
     img_gray = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2GRAY)
-    params = data.get("params", {})
+    params = _coerce_fe_params(data.get("params", {}))
 
     needs_color = feature_key in FE_NEEDS_COLOR
     img = img_bgr if needs_color else img_gray
@@ -838,7 +859,7 @@ def api_fe_concat():
         needs_color = fn_name in FE_NEEDS_COLOR
         img_input = img_bgr if needs_color else img_gray
         try:
-            r = fel.REGISTRY[fn_name](img_input, **sel.get("params", {}))
+            r = fel.REGISTRY[fn_name](img_input, **_coerce_fe_params(sel.get("params", {})))
             feature_results[fn_name] = {"vector": r["vector"], "labels": r["labels"]}
         except Exception as e:
             return jsonify({"error": f"Gagal menjalankan '{fn_name}': {e}"}), 400
@@ -1139,18 +1160,24 @@ def api_matching_database():
         if data.get("image"):
             img = decode_image_from_b64(data["image"])
         elif data.get("sample"):
-            sp = os.path.join(SAMPLES_DIR, data["sample"])
-            if not os.path.exists(sp):
-                sp = os.path.join(BASE_DIR, "static", "db_images", data["sample"])
-            if os.path.exists(sp):
+            rel_sample = str(data["sample"]).replace("\\", "/").lstrip("/")
+            sp = os.path.normpath(os.path.join(SAMPLES_DIR, rel_sample))
+            if not sp.startswith(os.path.normpath(SAMPLES_DIR)) or not os.path.exists(sp):
+                db_root = os.path.normpath(os.path.join(BASE_DIR, "static", "db_images"))
+                sp = os.path.normpath(os.path.join(db_root, rel_sample))
+                if not sp.startswith(db_root):
+                    sp = ""
+            if sp and os.path.exists(sp):
                 img = cv2.imread(sp)
-                
+
         if img is None:
-            # Fallback ambil sample pertama jika tidak ditentukan
-            default_sample = os.path.join(BASE_DIR, "static", "db_images", "db_taksu_logo.jpg")
-            if os.path.exists(default_sample):
-                img = cv2.imread(default_sample)
-            else:
+            # Fallback ambil sample default jika tidak ditentukan
+            for candidate in ("buah_apel/buah_apel_01.jpg", "db_taksu_logo.jpg"):
+                default_sample = os.path.join(BASE_DIR, "static", "db_images", candidate)
+                if os.path.exists(default_sample):
+                    img = cv2.imread(default_sample)
+                    break
+            if img is None:
                 return jsonify({"ok": False, "error": "Citra uji (Query Image) dibutuhkan.", "hint": "Unggah citra atau pilih salah satu sampel."}), 400
 
         res = match_database.compute_1_to_n_image_matching(img, data.get("params", {}))
@@ -1164,7 +1191,14 @@ def api_matching_database():
 def api_matching_database_reindex():
     try:
         res = match_database.build_or_update_image_index(force_rebuild=True)
-        return jsonify(res)
+        summary = match_database.get_database_items_summary()
+        return jsonify({
+            "ok": True,
+            "status": res.get("status", "indexed_fresh"),
+            "total": len(summary["items"]),
+            "categories": summary["categories"],
+            "elapsed_ms": res.get("elapsed_ms", 0)
+        })
     except Exception as e:
         return jsonify({"ok": False, "error": f"Gagal membuat ulang indeks citra: {str(e)}"}), 400
 
@@ -1172,10 +1206,31 @@ def api_matching_database_reindex():
 @app.route("/api/matching/database/list", methods=["GET"])
 def api_matching_database_list():
     try:
-        items = match_database.get_database_items_summary()
-        return jsonify({"ok": True, "total": len(items), "items": items})
+        summary = match_database.get_database_items_summary()
+        return jsonify({
+            "ok": True,
+            "total": len(summary["items"]),
+            "items": summary["items"],
+            "categories": summary["categories"],
+            "status": summary["status"],
+            "elapsed_ms": summary["elapsed_ms"]
+        })
     except Exception as e:
         return jsonify({"ok": False, "error": f"Gagal membaca katalog database: {str(e)}"}), 400
+
+
+@app.route("/api/matching/database/evaluate", methods=["POST"])
+def api_matching_database_evaluate():
+    try:
+        data = request.get_json(force=True) or {}
+        method = data.get("method", "multimodal_40d")
+        metric = data.get("metric", "euclidean")
+        idx_res = match_database.build_or_update_image_index(force_rebuild=False)
+        eval_res = match_database.evaluate_threshold_curves(idx_res.get("items", {}), method=method, metric=metric)
+        return jsonify(eval_res)
+    except Exception as e:
+        traceback.print_exc()
+        return jsonify({"ok": False, "error": f"Gagal mengevaluasi kurva ambang batas: {str(e)}"}), 400
 
 
 # =============================================================================
